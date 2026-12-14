@@ -175,7 +175,7 @@ class NodeRenderer {
 
 // ------------------------------------------------------------ particles --
 const PTYPES = {
-  puff: { model: 'fx_puff', cap: 300, grav: 0.4, color: true },
+  puff: { geo: () => new THREE.SphereGeometry(0.5, 12, 8), cap: 300, grav: 0.4, color: true, soft: true },
   chip: { model: 'fx_chip', cap: 160, grav: -14, color: true },
   shard: { model: 'fx_shard', cap: 160, grav: -14, color: true },
   leaf: { model: 'fx_leaf', cap: 200, grav: -2.2, color: true, flutter: true },
@@ -184,6 +184,7 @@ const PTYPES = {
   drop: { geo: () => new THREE.SphereGeometry(0.5, 5, 4), cap: 200, grav: -12, color: true },
   heart: { model: 'icon_heart', cap: 40, grav: 0.8 },
   rain: { geo: () => new THREE.BoxGeometry(0.02, 0.9, 0.02), cap: 500, grav: 0, color: true, basic: true },
+  foam: { geo: () => { const g = new THREE.CircleGeometry(0.5, 9); g.rotateX(-Math.PI / 2); return g; }, cap: 260, grav: 0, color: true, basic: true },
 };
 class Particles {
   constructor(scene) {
@@ -203,9 +204,11 @@ class Particles {
         const c = geo.attributes.color;
         for (let i = 0; i < c.count; i++) { const l = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3; const v = 0.75 + l * 0.25; c.setXYZ(i, v, v, v); }
       }
-      const mat = t.basic ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45 }) : MAT.entity;
+      const mat = t.basic ? new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45 })
+        : t.soft ? new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.28, transparent: true, opacity: 0.8, depthWrite: false }) : MAT.entity;
       const mesh = new THREE.InstancedMesh(geo, mat, t.cap);
       mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = false;
+      if (t.soft) mesh.renderOrder = 4;
       if (t.color || t.basic) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(t.cap * 3).fill(1), 3);
       scene.add(mesh);
       this.types[k] = { def: t, mesh, list: [] };
@@ -250,7 +253,7 @@ class Particles {
         let s = lerp(p.s0, p.s1, f);
         s *= f < 0.12 ? f / 0.12 : f > 0.75 ? (1 - f) / 0.25 : 1;
         _p.set(p.x, p.y, p.z);
-        if (def.basic) _q.identity(); else { _e.set(p.rx + p.t * p.sp, p.ry + p.t * p.sp * 0.7, p.rz); _q.setFromEuler(_e); }
+        if (def.basic || def.soft) _q.identity(); else { _e.set(p.rx + p.t * p.sp, p.ry + p.t * p.sp * 0.7, p.rz); _q.setFromEuler(_e); }
         _s.set(s, s, s);
         _m.compose(_p, _q, _s).toArray(T.mesh.instanceMatrix.array, n * 16);
         if (T.mesh.instanceColor) { _c.setHex(p.c); T.mesh.instanceColor.array[n * 3] = _c.r; T.mesh.instanceColor.array[n * 3 + 1] = _c.g; T.mesh.instanceColor.array[n * 3 + 2] = _c.b; }

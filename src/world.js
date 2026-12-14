@@ -452,6 +452,20 @@ export class World {
   }
   // Level ground under a building (kept in saves via the building list).
   flattenFor(x, z, r) { this._flatten(x, z, r); this.terrainDirty = this.terrainDirty || []; this.terrainDirty.push([x, z, r + 8]); }
+  // Cut the bank down to a level quay for a shore building; water and beach stay as they are.
+  terraceFor(x, z, r, y) {
+    const W = HN + 1, c = Math.ceil((r + 7) / HC) + 1;
+    const ci = Math.round(x / HC), cj = Math.round(z / HC);
+    for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) {
+      const ii = ci + i, jj = cj + j;
+      if (ii < 0 || jj < 0 || ii > HN || jj > HN) continue;
+      const idx = jj * W + ii;
+      if (this.h[idx] <= y) continue;
+      const t = smoothstep(r + 7, r, Math.hypot(ii * HC - x, jj * HC - z));
+      this.h[idx] = lerp(this.h[idx], y, t);
+    }
+    this.terrainDirty = this.terrainDirty || []; this.terrainDirty.push([x, z, r + 9]);
+  }
 
   // ------------------------------------------------------------- queries --
   heightAt(x, z) {

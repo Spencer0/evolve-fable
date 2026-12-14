@@ -307,7 +307,7 @@ export class Game {
         const dir = w.isCoast(site.x, site.z, 16);
         return { ok: true, x: site.x, z: site.z, rot: dir !== null ? this.coastRot(dir) : site.dir, site };
       }
-      const dir = w.isCoast(x, z, def.r + 5);
+      const dir = w.isCoast(x, z, def.r + 1.5);
       if (dir === null || w.heightAt(x, z) < 0.5) return { ok: false };
       rot = this.coastRot(dir);
     } else {
@@ -342,12 +342,13 @@ export class Game {
     if (!first && !this.pay(net, def.cost)) { this.complain(builders, 'cantRes'); return null; }
     const w = this.world;
     if (!def.coast) w.flattenFor(res.x, res.z, def.r + 0.6);
+    else w.terraceFor(res.x, res.z, def.r + 1, (def.deck || 0.6) - 0.12);
     w._clearNodes = null;
     const n = w.nodes;
     w.forNodes(res.x, res.z, def.r + 0.8, (i) => { n.state[i] = 3; this.touched.add(i); });
     w.nodeVersion++;
     const b = {
-      id: this.id(), kind: 'bld', type, role: def.role, x: res.x, z: res.z, y: Math.max(def.coast ? 0.05 : 0.1, w.heightAt(res.x, res.z)), rot: res.rot || 0,
+      id: this.id(), kind: 'bld', type, role: def.role, x: res.x, z: res.z, y: def.coast ? 0 : Math.max(0.1, w.heightAt(res.x, res.z)), rot: res.rot || 0,
       progress: 0, done: false, hp: def.hp * 0.2, maxHp: def.hp * (1 + this.mods.bldHp), r: def.r, workers: 0, building: 0, hitT: 0, cd: 0, t: 0,
     };
     if (res.site) { b.site = res.site.id; res.site.building = b.id; }

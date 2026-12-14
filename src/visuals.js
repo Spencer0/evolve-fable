@@ -407,7 +407,7 @@ export class Visuals {
       }
       if (s.moving && !star && Math.random() < dt * 14) {
         const bx = s.x - Math.sin(s.face) * (s.len || 3) * 0.45, bz = s.z - Math.cos(s.face) * (s.len || 3) * 0.45;
-        r.fx.emit('puff', { x: bx + (Math.random() - 0.5), y: 0.05, z: bz + (Math.random() - 0.5), life: 1.4, size: 0.4, size2: 1.3, color: 0xffffff, grav: 0, spin: 0.2 });
+        r.fx.emit('foam', { x: bx + (Math.random() - 0.5) * 1.2, y: 0.06, z: bz + (Math.random() - 0.5) * 1.2, life: 2.2, size: 0.5, size2: 1.9, color: 0xffffff, grav: 0 });
       }
       if (s.selected) addRing(s.x, 0.1, s.z, (s.len || 3) * 0.7, 0x7dff8a);
       else if (game.hover === s) addRing(s.x, 0.1, s.z, (s.len || 3) * 0.7, 0xffffff);

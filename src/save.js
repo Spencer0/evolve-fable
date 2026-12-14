@@ -71,6 +71,7 @@ export function applySave(game, data) {
     const b = { ...o };
     game.buildings.push(b); game.byId.set(b.id, b);
     if (!BUILDINGS[b.type].coast) w.flattenFor(b.x, b.z, BUILDINGS[b.type].r + 0.6);
+    else w.terraceFor(b.x, b.z, BUILDINGS[b.type].r + 1, (BUILDINGS[b.type].deck || 0.6) - 0.12);
   }
   for (const s of data.nets) {
     const net = game.newNet();
