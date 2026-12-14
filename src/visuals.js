@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SPECIES, MOBS, BUILDINGS, NODES } from './data.js';
 import { MAT, getModel, instance, tintedMaterial, flashMaterial, flatGeometry } from './assets.js';
 import { makeRig, animate } from './anim.js';
-import { clamp, clamp01, lerp, damp, angLerp, ease, TAU } from './util.js';
+import { clamp, clamp01, lerp, damp, angLerp, ease, smoothstep, TAU } from './util.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const _wp = new THREE.Vector3();
@@ -236,8 +236,12 @@ export class Visuals {
     this.rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(256 * 3).fill(1), 3);
     this.rings.frustumCulled = false; this.rings.renderOrder = 5;
     this.scene.add(this.rings);
-    const bg = new THREE.CircleGeometry(1, 16); bg.rotateX(-Math.PI / 2);
-    this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: 0x102030, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 600);
+    const bg = new THREE.PlaneGeometry(2, 2); bg.rotateX(-Math.PI / 2);
+    const bc = document.createElement('canvas'); bc.width = bc.height = 64;
+    const bx = bc.getContext('2d'), grd = bx.createRadialGradient(32, 32, 4, 32, 32, 31);
+    grd.addColorStop(0, '#fff'); grd.addColorStop(0.55, '#bbb'); grd.addColorStop(1, '#000');
+    bx.fillStyle = '#000'; bx.fillRect(0, 0, 64, 64); bx.fillStyle = grd; bx.fillRect(0, 0, 64, 64);
+    this.blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: 0x102030, alphaMap: new THREE.CanvasTexture(bc), transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 600);
     this.blobs.frustumCulled = false; this.blobs.renderOrder = 1;
     this.scene.add(this.blobs);
     // night light pools
@@ -325,7 +329,7 @@ export class Visuals {
       const impact = v.update(u, dt, time, this.unitScale(u) * (v.evoScale || 1));
       if (impact) game.onImpact(u);
       const sel = SPECIES[u.sp].sel * (u.hero ? 1.2 : 1);
-      if (!u.deadT) addBlob(u.x + (u.ox || 0), w.groundY(u.x, u.z), u.z + (u.oz || 0), sel * 0.9);
+      if (!u.deadT) addBlob(u.x + (u.ox || 0), w.groundY(u.x, u.z), u.z + (u.oz || 0), sel * 0.85);
       if (u.selected && !u.deadT) addRing(u.x, w.groundY(u.x, u.z), u.z, sel * 1.5 + 0.08, u.hero ? 0xffd34a : 0x7dff8a);
       else if (game.hover === u) addRing(u.x, w.groundY(u.x, u.z), u.z, sel * 1.5 + 0.08, 0xffffff);
     }
@@ -487,7 +491,7 @@ export class Visuals {
 
     this.rings.count = ringN; this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     this.blobs.count = blobN; this.blobs.instanceMatrix.needsUpdate = true;
-    this.blobs.material.opacity = 0.2 * (1 - night * 0.5);
+    this.blobs.material.opacity = 0.26 * (1 - night * 0.5);
     this.lights.count = lightN; this.lights.instanceMatrix.needsUpdate = true;
     this.lights.material.opacity = 0.55 * night;
 
@@ -534,6 +538,39 @@ export class Visuals {
       v.evo.neu = nm;
       v.evo.neuRig = makeRig(nm);
       v.evo.ratio = SPECIES[e.to].h / SPECIES[e.from].h;
+      // a pillar of light and a turning fan of rays on the ground
+      const H = Math.max(SPECIES[e.to].h, SPECIES[e.from].h);
+      const cv = document.createElement('canvas'); cv.width = 8; cv.height = 64;
+      const cx = cv.getContext('2d'), gr = cx.createLinearGradient(0, 64, 0, 0);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#666'); gr.addColorStop(1, '#000');
+      cx.fillStyle = gr; cx.fillRect(0, 0, 8, 64);
+      const pg = new THREE.CylinderGeometry(H * 0.75, H * 0.55, H * 9, 20, 1, true); pg.translate(0, H * 4.5, 0);
+      const pillar = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0xfff2b8, alphaMap: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const rc = document.createElement('canvas'); rc.width = rc.height = 256;
+      const rx = rc.getContext('2d'); rx.fillStyle = '#000'; rx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 12; i++) { rx.beginPath(); rx.moveTo(128, 128); rx.arc(128, 128, 127, i / 12 * 6.283, (i + 0.42) / 12 * 6.283); rx.closePath(); const g2 = rx.createRadialGradient(128, 128, 0, 128, 128, 127); g2.addColorStop(0, '#fff'); g2.addColorStop(0.35, '#777'); g2.addColorStop(1, '#000'); rx.fillStyle = g2; rx.fill(); }
+      const rg = new THREE.PlaneGeometry(2, 2); rg.rotateX(-Math.PI / 2);
+      const rays = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffe9a0, alphaMap: new THREE.CanvasTexture(rc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      rays.scale.setScalar(H * 4.2); rays.position.y = 0.06;
+      pillar.renderOrder = rays.renderOrder = 6;
+      const stage = new THREE.Group(); stage.add(pillar, rays); stage.position.set(u.x, u.y, u.z);
+      this.scene.add(stage);
+      v.evo.stage = stage; v.evo.pillar = pillar; v.evo.rays = rays; v.evo.H = H;
+    }
+    {
+      const E0 = v.evo, t0 = e.t, H = E0.H;
+      const glow = smoothstep(0.05, 0.3, t0) * (1 - smoothstep(0.9, 1, t0));
+      E0.pillar.material.opacity = glow * (0.5 + 0.12 * Math.sin(t0 * 60));
+      E0.rays.material.opacity = glow * 0.55;
+      E0.rays.rotation.y += dt * 1.4; E0.pillar.rotation.y -= dt * 0.6;
+      E0.pillar.scale.set(1 + 0.08 * Math.sin(t0 * 45), 1, 1 + 0.08 * Math.sin(t0 * 45));
+      this.r.sky.dimTarget = glow;
+      E0.acc = (E0.acc || 0) + dt * (t0 < 0.78 ? 46 : 0) * glow;
+      while (E0.acc > 1) {
+        E0.acc -= 1;
+        const a = Math.random() * TAU, rr = H * (1.6 + Math.random() * 1.6);
+        this.r.fx.emit('spark', { x: u.x + Math.cos(a) * rr, y: u.y + Math.random() * H * 0.4, z: u.z + Math.sin(a) * rr, vx: -Math.cos(a) * rr * 1.1 - Math.sin(a) * rr * 0.9, vy: H * (1.2 + Math.random() * 1.6), vz: -Math.sin(a) * rr * 1.1 + Math.cos(a) * rr * 0.9, life: 0.85, size: H * 0.16 + 0.04, size2: 0, color: [0xffffff, 0xfff0a0, 0xa0e8ff][(Math.random() * 3) | 0], grav: 0 });
+      }
     }
     const E = v.evo, t = e.t;
     const flash = E.mat.userData.flash.value;
@@ -557,6 +594,8 @@ export class Visuals {
         const y = u.y + SPECIES[e.to].h * 0.6;
         this.r.fx.burst('star', u.x, y, u.z, 26, { speed: 4 * SPECIES[e.to].h + 1.5, up: 3 * SPECIES[e.to].h + 1, size: 0.3 * SPECIES[e.to].h + 0.1, life: 1.4 });
         this.r.fx.burst('spark', u.x, y, u.z, 30, { speed: 5 * SPECIES[e.to].h + 1.5, up: 4, size: 0.12 * SPECIES[e.to].h + 0.05, life: 1.2, color: [0xffffff, 0xfff0a0, 0xa0e8ff] });
+        this.ping(u.x, u.z, 0xfff0a0, SPECIES[e.to].h * 3 + 2);
+        this.r.cam.shake = Math.max(this.r.cam.shake, clamp(this.r.cam.dist * 0.02, 0.06, 0.5));
       }
     }
     if (t >= 1) {
@@ -567,6 +606,9 @@ export class Visuals {
       setMaterial(v.model, MAT.entity);
       v.baseMat = MAT.entity; v.look = '';
       v.toolName = null; v.tool = null; v.carryName = null; v.carryObj = null; v.heroShown = undefined;
+      this.scene.remove(E.stage);
+      E.pillar.geometry.dispose(); E.pillar.material.alphaMap.dispose(); E.pillar.material.dispose();
+      E.rays.geometry.dispose(); E.rays.material.alphaMap.dispose(); E.rays.material.dispose();
       v.evo = null; v.evoScale = 1;
     }
   }

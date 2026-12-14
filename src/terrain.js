@@ -38,6 +38,7 @@ const PAL = {
 const PALI = BIOMES.map((b) => PAL[b]);
 const DEEP = hex('#2f7896');
 const WET = hex('#d9c88c');
+const BANK = hex('#c9a468');
 
 const NOISE_GLSL = `
 float wo_hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -46,8 +47,12 @@ float wo_noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 vec3 wo_fow(vec3 col, vec3 wp, vec3 fowColor, sampler2D fowTex, float world, float time){
   float f = texture2D(fowTex, wp.xz / world).r;
   float n = wo_noise(wp.xz * 0.018 + vec2(time * 0.02, time * 0.013)) * 0.6 + wo_noise(wp.xz * 0.06 - vec2(time * 0.03, 0.0)) * 0.4;
-  vec3 cloud = fowColor * (0.86 + 0.16 * n);
-  return mix(cloud, col, smoothstep(0.12, 0.62, f + (n - 0.5) * 0.12));
+  float puff = wo_noise(wp.xz * 0.19 + vec2(time * 0.04, -time * 0.025));
+  float e = f + (n - 0.5) * 0.3 + (puff - 0.5) * 0.12;
+  vec3 cloud = mix(fowColor, vec3(1.0), 0.45) * (0.9 + 0.12 * n + 0.05 * puff);
+  // a soft shadow under the cloud bank, then the bank itself
+  col *= 1.0 - 0.22 * (1.0 - smoothstep(0.42, 0.72, e));
+  return mix(cloud, col, smoothstep(0.34, 0.48, e));
 }`;
 
 const CS = 32;                 // cells per chunk
@@ -82,9 +87,41 @@ export class Terrain {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform sampler2D uFow;\nuniform vec3 uFowColor;\nuniform float uTime;\nuniform float uWorld;' + NOISE_GLSL)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float dn = wo_noise(vWPos.xz * 1.3) * 0.5 + wo_noise(vWPos.xz * 0.21) * 0.5;
-          diffuseColor.rgb *= 0.9 + 0.2 * dn;
-          float cs = wo_noise(vWPos.xz * 0.006 + vec2(uTime * 0.012, uTime * 0.007));
+          vec2 gp = vWPos.xz;
+          float px = length(fwidth(gp));
+          float dn = wo_noise(gp * 1.3) * 0.5 + wo_noise(gp * 0.21) * 0.5;
+          diffuseColor.rgb *= 0.92 + 0.16 * dn;
+          float grassy = smoothstep(0.04, 0.2, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+          // painted patches: crisp-edged light and dark blotches at two scales
+          float n1 = wo_noise(gp * 0.34 + vec2(13.7, 4.1));
+          float n2 = wo_noise(gp * 0.11 + vec2(2.3, 31.9));
+          float n3 = wo_noise(gp * 0.9 + vec2(71.0, 9.0));
+          float a1 = max(fwidth(n1) * 1.5, 0.012), a2 = max(fwidth(n2) * 1.5, 0.008), a3 = max(fwidth(n3) * 1.5, 0.02);
+          float lightP = smoothstep(0.56 - a1, 0.56 + a1, n1);
+          float darkP = smoothstep(0.6 - a2, 0.6 + a2, n2);
+          float fleck = smoothstep(0.7 - a3, 0.7 + a3, n3) * (1.0 - smoothstep(0.05, 0.22, px));
+          vec3 warm = mix(vec3(1.06, 1.05, 1.0), vec3(1.1, 1.13, 0.9), grassy);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warm, lightP * 0.75);
+          diffuseColor.rgb *= 1.0 - darkP * mix(0.05, 0.1, grassy);
+          diffuseColor.rgb *= 1.0 + fleck * mix(-0.06, 0.07, grassy);
+          // little blade strokes in the grass, sand ripples elsewhere; both fade with distance
+          float near = 1.0 - smoothstep(0.02, 0.07, px);
+          if (near > 0.0) {
+            vec2 q = gp * 2.6; vec2 id = floor(q); vec2 f = fract(q) - 0.5;
+            float h = wo_hash(id);
+            f += (vec2(wo_hash(id + 3.1), wo_hash(id + 7.7)) - 0.5) * 0.55;
+            float lean = (h - 0.5) * 1.6;
+            float d = abs(f.x - lean * f.y);
+            float len = 0.1 + 0.16 * wo_hash(id + 1.7);
+            float blade = (1.0 - smoothstep(0.025, 0.06, d)) * (1.0 - smoothstep(len - 0.04, len, abs(f.y))) * step(0.42, h);
+            vec3 tip = diffuseColor.rgb * vec3(1.16, 1.2, 0.86) + vec3(0.01, 0.03, 0.0);
+            vec3 root = diffuseColor.rgb * vec3(0.84, 0.9, 0.86);
+            diffuseColor.rgb = mix(diffuseColor.rgb, h > 0.72 ? root : tip, blade * near * grassy * 0.8);
+            float sandy = (1.0 - grassy) * smoothstep(0.1, 0.3, diffuseColor.r - diffuseColor.b);
+            float rip = sin(gp.x * 2.3 + gp.y * 5.2 + wo_noise(gp * 0.5) * 7.0);
+            diffuseColor.rgb *= 1.0 + smoothstep(0.55, 0.95, rip) * 0.05 * sandy * near;
+          }
+          float cs = wo_noise(gp * 0.006 + vec2(uTime * 0.012, uTime * 0.007));
           diffuseColor.rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.8, cs);`)
         .replace('#include <opaque_fragment>', 'outgoingLight = wo_fow(outgoingLight, vWPos, uFowColor, uFow, uWorld, uTime);\n#include <opaque_fragment>');
     };
@@ -114,8 +151,11 @@ export class Terrain {
       rr += p[2].r * wgt; rg += p[2].g * wgt; rb += p[2].b * wgt;
     }
     // rock on steep slopes
-    const st = smoothstep(0.55, 0.95, slope);
-    r = lerp(r, rr, st); g = lerp(g, rg, st); b = lerp(b, rb, st);
+    // earthy banks low down, bare rock on steep slopes higher up
+    const st = smoothstep(0.62, 1.05, slope) * smoothstep(0.6, 2.5, y);
+    const hi = smoothstep(5, 14, y);
+    rr = lerp(BANK.r, rr, hi); rg = lerp(BANK.g, rg, hi); rb = lerp(BANK.b, rb, hi);
+    r = lerp(r, rr, st * lerp(0.7, 1, hi)); g = lerp(g, rg, st * lerp(0.7, 1, hi)); b = lerp(b, rb, st * lerp(0.7, 1, hi));
     // snow caps
     const sn = smoothstep(42, 50, y + nz * 4) * (1 - st * 0.6);
     r = lerp(r, 0.96, sn); g = lerp(g, 0.98, sn); b = lerp(b, 1.0, sn);
@@ -340,6 +380,7 @@ export class Sky {
     scene.background = new THREE.Color(0xbfe8ff);
     this.night = 0;
     this.storm = 0; // 0..1 darkening during storms
+    this.dim = 0; this.dimTarget = 0; // stage lighting for cinematics
     this.flash = 0;
   }
   // tod in [0,1): 0 dawn, 0.3 noon, 0.6 dusk, 0.66..0.93 night
@@ -348,11 +389,13 @@ export class Sky {
     for (let i = 0; i < KEYS.length - 1; i++) if (tod >= KEYS[i].t && tod <= KEYS[i + 1].t) { a = KEYS[i]; b = KEYS[i + 1]; break; }
     const f = clamp01((tod - a.t) / Math.max(1e-5, b.t - a.t));
     const st = this.storm;
+    this.dim += (this.dimTarget - this.dim) * Math.min(1, dt * 3.5); this.dimTarget = 0;
+    const dm = 1 - this.dim * 0.62;
     this.sun.color.copy(a.sunC).lerp(b.sunC, f);
-    this.sun.intensity = lerp(a.si, b.si, f) * (1 - st * 0.55) + this.flash * 6;
+    this.sun.intensity = lerp(a.si, b.si, f) * (1 - st * 0.55) * dm + this.flash * 6;
     this.hemi.color.copy(a.skyC).lerp(b.skyC, f);
     this.hemi.groundColor.copy(a.grC).lerp(b.grC, f);
-    this.hemi.intensity = lerp(a.hi, b.hi, f) * (1 - st * 0.25) + this.flash * 2;
+    this.hemi.intensity = lerp(a.hi, b.hi, f) * (1 - st * 0.25) * dm + this.flash * 2;
     const fogC = this.scene.fog.color.copy(a.fogC).lerp(b.fogC, f);
     fogC.lerp(new THREE.Color(0x66707c), st * 0.6);
     if (this.flash > 0) fogC.lerp(new THREE.Color(0xffffff), Math.min(1, this.flash));

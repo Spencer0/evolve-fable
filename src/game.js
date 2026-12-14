@@ -62,7 +62,7 @@ export class Game {
       u.age = u.life * (0.02 + i * 0.05);
       u.growth = 1;
     }
-    w.reveal(sx, sz, 38);
+    w.reveal(sx, sz, 56);
     this.bubbleSoon('start', 3);
   }
 
@@ -143,6 +143,7 @@ export class Game {
     }
     this.recalcCaps();
     this.linksDirty = true;
+    for (const u of this.units) if (!u.deadT) u.net = this.netAt(u.x, u.z) || this.nets[0] || null;
   }
   recalcCaps() {
     for (const net of this.nets) { net.cap = 0; net.popCap = 0; }

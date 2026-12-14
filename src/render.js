@@ -1,6 +1,7 @@
 // Core renderer: scene, camera, instanced world nodes, particles, pieces.
 import * as THREE from 'three';
 import { NODES, NODE_IDS, WORLD_SIZE } from './data.js';
+import { GroundCover } from './cover.js';
 import { Terrain, Water, Sky, env } from './terrain.js';
 import { MAT, getModel, flatGeometry, instance, uniforms, initIcons } from './assets.js';
 import { clamp, clamp01, lerp, smoothstep, damp, ease, TAU, hash2 } from './util.js';
@@ -287,6 +288,7 @@ export class Renderer {
     this.water = new Water(this.scene);
     this.sky = new Sky(this.scene);
     this.nodes = new NodeRenderer(this.scene, world);
+    this.cover = new GroundCover(this.scene, world);
     this.fx = new Particles(this.scene);
     this.visuals = new Visuals(this);
     world.fogVersion = 0;
@@ -446,6 +448,7 @@ export class Renderer {
     this.water.update(c.x, c.z);
     this.sky.update(game ? game.tod() : 0.2, this.target, c.dist, dt);
     this.nodes.update(this.camera, c, dt);
+    this.cover.update(c, game);
     if (game) this.visuals.sync(game, dt);
     this.updatePieces(dt);
     this.fx.update(dt);

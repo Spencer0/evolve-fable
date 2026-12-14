@@ -80,7 +80,7 @@ function wire(g) {
   });
   g.on('birth', (e) => fx.burst('heart', e.u.x, e.u.y + SPECIES[e.u.sp].h + 0.3, e.u.z, 3, { speed: 0.5, up: 1.4, size: clamp(SPECIES[e.u.sp].h * 0.5, 0.2, 0.6), life: 1.4 }));
   g.on('splash', (e) => { fx.burst('drop', e.x, 0.05, e.z, 6, { speed: 1.6, up: 3, size: 0.1, life: 0.6, color: [0xcfeeff, 0xffffff] }); audio.play('splash', e.x, e.z); });
-  g.on('built', (e) => { const b = e.b, r = BUILDINGS[b.type].r; fx.burst('star', b.x, b.y + r * 1.5, b.z, 12, { speed: r * 1.6 + 2, up: 4, size: 0.35 + r * 0.08, life: 1.1, spin: 6, spread: r }); fx.burst('puff', b.x, b.y + 0.2, b.z, 10, { speed: r + 1.5, up: 0.6, size: 0.6, size2: 1.8, life: 1, color: 0xe8dcc8, spread: r * 0.8 }); });
+  g.on('built', (e) => { const b = e.b, r = BUILDINGS[b.type].r; fx.burst('star', b.x, b.y + r * 1.5, b.z, 12, { speed: r * 1.6 + 2, up: 4, size: 0.35 + r * 0.08, life: 1.1, spin: 6, spread: r }); fx.burst('puff', b.x, b.y + 0.2, b.z, 10, { speed: r * 0.8 + 0.6, up: 0.5, size: 0.12 + r * 0.1, size2: 0.3 + r * 0.32, life: 1, color: 0xe8dcc8, spread: r * 0.8 }); });
   g.on('port', (e) => { const s = e.site; if (s) { vis.ping(s.x, s.z, 0xffe07a, 4); fx.burst('star', s.x, w.groundY(s.x, s.z) + 3, s.z, 30, { speed: 6, up: 9, size: 0.5, life: 1.8, spin: 5 }); } });
   g.on('lightning', (e) => { vis.lightning(e.x, e.z); renderer.cam.shake = Math.max(renderer.cam.shake, 0.4); });
   g.on('meteor', (e) => { for (let i = 0; i < 40; i++) fx.emit('spark', { x: e.x + 60 - i * 1.5, y: 90 - i * 2.2, z: e.z - 30 + i * 0.75, vx: -8, vy: -12, vz: 4, life: 2.4 - i * 0.03, size: 1.4, size2: 0, color: i % 2 ? 0xffb040 : 0xffffff, grav: 0, delay: i * 0.05 }); });
@@ -95,7 +95,7 @@ function begin(resume) {
   const data = resume ? readSave() : null;
   if (!data) clearSave();
   game = new Game(world);
-  if (data) applySave(game, data); else game.start();
+  if (data) applySave(game, data); else { world.fog.fill(0); world.fogDirty = true; game.start(); }
   wire(game);
   ui.attach(game, input);
   input.game = game;
@@ -162,6 +162,6 @@ async function boot() {
   ui.progress = 1;
   window.__wo = { world, renderer, ui, input, audio };
   if (auto || q.has('play')) begin(false);
-  else ui.screen = 'title';
+  else { world.reveal(world.start.x, world.start.z, 150); ui.screen = 'title'; }
 }
 boot();
