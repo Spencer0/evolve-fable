@@ -324,7 +324,7 @@ export class Game {
       const hubs = this.buildings.filter((b) => b.role === 'hub');
       if (hubs.length >= 1 + this.mods.hubs) return { ok: false, why: 'hubs' };
       for (const h of hubs) if (dist(x, z, h.x, h.z) < 150) return { ok: false, why: 'near' };
-    } else if (!def.onSite && !(def.coast && site)) {
+    } else if (!def.onSite && !def.coast) {
       const h = this.hubAt(x, z, false);
       if (!h || dist(x, z, h.x, h.z) > 110 + this.age * 12) return { ok: false, why: 'far' };
     }
@@ -764,7 +764,10 @@ export class Game {
     if (!v.star) {
       // float it at the end of the pier
       const fx = -Math.sin(b.rot), fz = -Math.cos(b.rot);
-      const spot = this.world.nearestPassable(b.x + fx * (b.r + v.len * 0.6 + 2), b.z + fz * (b.r + v.len * 0.6 + 2), 2, 12);
+      const w = this.world;
+      let spot = null;
+      for (let d = b.r + v.len * 0.6 + 2; d < b.r + 60 && !spot; d += 4) { const px = b.x + fx * d, pz = b.z + fz * d; if (w.navAt(px, pz) >= 2 && w.sea[w.bcell(px, pz)]) spot = [px, pz]; }
+      if (!spot) spot = w.nearestPassable(b.x + fx * (b.r + 6), b.z + fz * (b.r + 6), 2, 12);
       if (spot) { x = spot[0]; z = spot[1]; } else { x += fx * (b.r + 4); z += fz * (b.r + 4); }
     }
     const s = { id: this.id(), kind: 'ship', type: def.vessel, x, z, y: v.star ? b.y + 0.6 : 0, face: b.rot + Math.PI, progress: 0.02, done: false, crew: [], cap: v.cap, hp: v.hp, maxHp: v.hp, star: !!v.star, len: v.len || 4, port: b.id, r: (v.len || 4) * 0.5 };

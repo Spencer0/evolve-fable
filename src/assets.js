@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export const PACKS = ['chars', 'mobs', 'nature', 'props', 'bld_a', 'bld_b', 'bld_c'];
+export const PACKS = ['chars', 'mobs', 'nature', 'props', 'bld_a', 'bld_b', 'bld_c', 'extra'];
 export const MODELS = {};
 export const uniforms = {
   uTime: { value: 0 },

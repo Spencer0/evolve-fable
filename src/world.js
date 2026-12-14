@@ -203,6 +203,20 @@ export class World {
       const y = this.heightAt((i + 0.5) * BC, (j + 0.5) * BC);
       this.nav[j * BN + i] = y > WADE ? 0 : y > SHALLOW ? 1 : y > DEEP ? 2 : 3;
     }
+    // open sea: navigable water joined to the map edge (ponds and lakes are not)
+    const sea = this.sea = new Uint8Array(BN * BN), q = new Int32Array(BN * BN);
+    let qh = 0, qt = 0;
+    sea[0] = 1; q[qt++] = 0;
+    while (qh < qt) {
+      const c = q[qh++], ci = c % BN, cj = (c / BN) | 0;
+      for (let k = 0; k < 4; k++) {
+        const ni = ci + (k === 0 ? 1 : k === 1 ? -1 : 0), nj = cj + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (ni < 0 || nj < 0 || ni >= BN || nj >= BN) continue;
+        const nc = nj * BN + ni;
+        if (sea[nc] || this.nav[nc] < 2) continue;
+        sea[nc] = 1; q[qt++] = nc;
+      }
+    }
   }
 
   _nodes() {
@@ -469,7 +483,7 @@ export class World {
     for (let a = 0; a < 16; a++) {
       const ang = a * TAU / 16;
       const y = this.heightAt(x + Math.cos(ang) * r, z + Math.sin(ang) * r);
-      if (y < SHALLOW) { bx += Math.cos(ang); bz += Math.sin(ang); found = true; }
+      if (y < SHALLOW && this.sea[this.bcell(x + Math.cos(ang) * r, z + Math.sin(ang) * r)]) { bx += Math.cos(ang); bz += Math.sin(ang); found = true; }
     }
     return found ? Math.atan2(bz, bx) : null;
   }
