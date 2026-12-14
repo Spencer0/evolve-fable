@@ -1,0 +1,9 @@
+{
+  "name": "wild-origins",
+  "private": true,
+  "type": "module",
+  "description": "Wild Origins — a browser real-time strategy game",
+  "scripts": {
+    "start": "python3 -m http.server 8080"
+  }
+}
