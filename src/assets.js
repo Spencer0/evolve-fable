@@ -245,6 +245,63 @@ export async function loadAssets(onProgress) {
     done++;
     if (onProgress) onProgress(done / PACKS.length);
   }));
+  registerBuiltins();
+}
+
+// Small shapes made in code: projectiles, particles, the port marker.
+function prim(geo, hex, glow = 0, name = '', shade = 0) {
+  if (!geo.index) { const n = geo.attributes.position.count; const idx = new Uint16Array(n); for (let i = 0; i < n; i++) idx[i] = i; geo.setIndex(new THREE.BufferAttribute(idx, 1)); }
+  geo.computeVertexNormals();
+  const n = geo.attributes.position.count, c = new THREE.Color(hex);
+  const col = new Float32Array(n * 3);
+  geo.computeBoundingBox();
+  const y0 = geo.boundingBox.min.y, y1 = geo.boundingBox.max.y;
+  for (let i = 0; i < n; i++) {
+    const k = 1 - shade * (1 - (geo.attributes.position.getY(i) - y0) / Math.max(1e-4, y1 - y0));
+    col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1));
+  geo.deleteAttribute('uv');
+  const m = new THREE.Mesh(geo, MAT.entity);
+  m.name = name; m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function registerBuiltins() {
+  const add = (name, ...parts) => {
+    if (MODELS[name]) return;
+    const g = new THREE.Group(); g.name = name;
+    for (const p of parts) g.add(p);
+    register(name, g);
+  };
+  const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
+  add('proj_rock', prim(new THREE.DodecahedronGeometry(0.16, 0), 0x8d8f96, 0, 'body', 0.3));
+  add('proj_ball', prim(new THREE.SphereGeometry(0.14, 8, 6), 0x2c2c34, 0, 'body', 0.3));
+  add('proj_arrow', at(prim(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 5), 0x8a5a2c, 0, 'body'), 0, 0, 0, Math.PI / 2), at(prim(new THREE.ConeGeometry(0.05, 0.16, 5), 0xc9ccd4, 0, 'tip'), 0, 0, 0.5, Math.PI / 2), at(prim(new THREE.ConeGeometry(0.07, 0.2, 4), 0xf2efe6, 0, 'fletch'), 0, 0, -0.42, Math.PI / 2));
+  add('proj_bolt', at(prim(new THREE.CapsuleGeometry(0.06, 0.9, 3, 6), 0x9af6ff, 1, 'body'), 0, 0, 0, Math.PI / 2));
+  add('fx_puff', prim(new THREE.IcosahedronGeometry(0.5, 1), 0xffffff, 0, 'body', 0.12));
+  add('fx_chip', prim(new THREE.BoxGeometry(0.5, 0.22, 0.3), 0xffffff, 0, 'body'));
+  add('fx_shard', prim(new THREE.TetrahedronGeometry(0.45, 0), 0xffffff, 0, 'body', 0.2));
+  const leaf = new THREE.BufferGeometry();
+  leaf.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.5, 0.26, 0.06, 0, 0, 0, 0.5, -0.26, 0.06, 0, 0, 0, -0.5, -0.26, 0.06, 0, 0, 0, 0.5, 0.26, 0.06, 0]), 3));
+  leaf.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  add('fx_leaf', prim(leaf, 0xffffff, 0, 'body'));
+  const star = new THREE.OctahedronGeometry(0.5, 0); star.scale(1, 1, 0.35);
+  add('fx_star', prim(star, 0xfff3a8, 1, 'body'));
+  // port marker: a ring of stones around a pale crystal
+  const parts = [];
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, h = 0.5 + ((i * 37) % 5) * 0.12;
+    const st = prim(new THREE.DodecahedronGeometry(0.42, 0), 0x9a9ca6, 0, 'stone' + i, 0.35);
+    st.scale.set(1, h * 1.6, 0.8); parts.push(at(st, Math.cos(a) * 1.7, h * 0.35, Math.sin(a) * 1.7, 0, a, 0));
+  }
+  const pl = prim(new THREE.CylinderGeometry(0.55, 0.75, 0.5, 7), 0x8a8c98, 0, 'plinth', 0.3);
+  parts.push(at(pl, 0, 0.25, 0));
+  const cr = prim(new THREE.OctahedronGeometry(0.42, 0), 0xcfefff, 0.9, 'crystal'); cr.scale.set(0.7, 1.5, 0.7);
+  parts.push(at(cr, 0, 1.35, 0));
+  const beam = new THREE.Object3D(); beam.name = 'beam'; beam.position.set(0, 1.9, 0);
+  parts.push(beam);
+  add('site_beacon', ...parts);
 }
 
 // ------------------------------------------------------------------ icons --

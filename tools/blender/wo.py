@@ -15,6 +15,7 @@ Conventions
 * Colour comes from flat materials made by `mat()`; the game bakes them into
   vertex colours at load time. Emissive materials are kept as glow.
 """
+import os
 import bpy
 import bmesh
 import math
@@ -588,6 +589,8 @@ def preview(path, names=None, cols=None, res=(1800, 1000), samples=24, angle=32,
     Models are laid out in a grid (each scaled to fill its cell when fit=True)
     and moved back afterwards. `names` selects a subset — render several sheets
     of 6-12 models rather than one sheet of tiny ones."""
+    if os.environ.get("WO_SKIP_PREVIEW"):
+        return
     roots = [r for r in _models if names is None or r.name in names]
     if not roots:
         return

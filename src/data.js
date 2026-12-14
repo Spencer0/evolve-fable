@@ -7,7 +7,7 @@ export const WORLD_SIZE = 4096;
 // One species per age. Stats are for an ordinary adult.
 export const SPECIES = [
   null,
-  { id: 1, name: 'Scurrier', plural: 'Scurriers', model: 'char_s1', h: 0.32, speed: 3.0, hp: 9, atk: 2, def: 0, carry: 3, life: 520, vision: 26, appetite: 1.6, zoomMax: 75, sel: 0.28 },
+  { id: 1, name: 'Scurrier', plural: 'Scurriers', model: 'char_s1', h: 0.32, speed: 3.0, hp: 9, atk: 2, def: 0, carry: 3, life: 640, vision: 26, appetite: 1.6, zoomMax: 75, sel: 0.28 },
   { id: 2, name: 'Monkey', plural: 'Monkeys', model: 'char_s2', h: 0.62, speed: 3.6, hp: 24, atk: 5, def: 0, carry: 6, life: 620, vision: 34, appetite: 2.2, zoomMax: 95, sel: 0.4 },
   { id: 3, name: 'Great Ape', plural: 'Great Apes', model: 'char_s3', h: 1.35, speed: 3.9, hp: 75, atk: 15, def: 2, carry: 14, life: 720, vision: 40, appetite: 3.2, zoomMax: 120, sel: 0.8 },
   { id: 4, name: 'Cavefolk', plural: 'Cavefolk', model: 'char_s4', h: 1.55, speed: 4.2, hp: 105, atk: 22, def: 3, carry: 18, life: 820, vision: 46, appetite: 3.4, zoomMax: 150, sel: 0.7 },
@@ -189,7 +189,7 @@ export const WILDLIFE = {
 // Raid parties by age: list of options, each a list of [mob, count].
 export const RAIDS = [
   null,
-  [[['beetle', 3]], [['crab', 3]], [['snake', 1]], [['hawk', 1], ['beetle', 2]]],
+  [[['beetle', 3]], [['crab', 2]], [['beetle', 2], ['crab', 1]]],
   [[['snake', 2]], [['boar', 1], ['snake', 1]], [['wolf', 1]], [['hawk', 2]]],
   [[['wolf', 3]], [['tiger', 1]], [['boar', 3]], [['wolf', 2], ['snake', 2]]],
   [[['raider', 4]], [['tiger', 2]], [['bear', 1], ['wolf', 2]], [['raider', 3], ['wolf', 2]]],

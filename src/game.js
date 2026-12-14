@@ -2,7 +2,7 @@
 import { SPECIES, RES, NODES, NODE_IDS, MOBS, BUILDINGS, BUILDINGS_LIST, HUB_BY_AGE, VESSELS, STAR_PORTS, GEAR_COST, DISC, LINES, HERO_NAMES, MAX_AGE, TOOLS } from './data.js';
 import { TECHS, TECH_LIST, CAPSTONE } from './techs.js';
 import { clamp, clamp01, lerp, dist, dist2, mulberry32, pick, TAU } from './util.js';
-import { makeUnit, updateUnit, refreshUnit, setJob } from './units.js';
+import { makeUnit, updateUnit, refreshUnit, setJob, separate } from './units.js';
 import { updateMobs, updateZones, updateEvents, updateProjectiles, spawnRaid } from './mobs.js';
 import { SHALLOW } from './world.js';
 
@@ -41,6 +41,7 @@ export class Game {
     this.speed = 1;
     this.heroes = 0; this.firstBorn = {};
     this.alerts = [];
+    this.dyn = []; this.fires = []; this.pending = []; this.regrow = [];
     this.recalcMods();
   }
 
@@ -58,7 +59,7 @@ export class Game {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * TAU;
       const u = makeUnit(this, 1, sx + Math.cos(a) * 1.2, sz + Math.sin(a) * 1.2);
-      u.age = u.life * (0.05 + i * 0.07);
+      u.age = u.life * (0.02 + i * 0.05);
       u.growth = 1;
     }
     w.reveal(sx, sz, 38);
@@ -498,7 +499,7 @@ export class Game {
     for (const net of this.nets) {
       net.birthT = (net.birthT || 30) - dt * (1 + this.mods.birth);
       if (net.birthT > 0) continue;
-      net.birthT = 34 + this.rng() * 14;
+      net.birthT = 26 + this.rng() * 12;
       const pop = this.popOf(net);
       if (pop >= net.popCap) { if (pop > 0 && this.rng() < 0.3) this.bubbleSoon('crowded', 0, net); continue; }
       const cost = Math.round(6 + this.age * 4);
@@ -849,7 +850,9 @@ export class Game {
     this.updateBuildings(dt);
     // count workers present at each building for the next tick
     for (const b of this.buildings) { b.workers = 0; b.building = 0; }
+    this.pathBudget = 5;
     for (let i = this.units.length - 1; i >= 0; i--) updateUnit(this, this.units[i], dt);
+    separate(this);
     this.updatePopulation(dt);
     updateZones(this, dt);
     updateMobs(this, dt);

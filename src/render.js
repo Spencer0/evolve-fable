@@ -215,7 +215,7 @@ class Particles {
     const T = this.types[type];
     if (!T || T.list.length >= T.def.cap) return;
     T.list.push({
-      x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life || 1, t: 0,
+      x: o.x, y: o.y, z: o.z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, life: o.life || 1, t: -(o.delay || 0),
       s0: o.size || 0.3, s1: o.size2 !== undefined ? o.size2 : (o.size || 0.3), c: o.color !== undefined ? o.color : 0xffffff,
       rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, sp: o.spin !== undefined ? o.spin : 3, floor: o.floor !== undefined ? o.floor : -1e9, g: o.grav,
     });
@@ -227,7 +227,7 @@ class Particles {
         x: x + (Math.random() - 0.5) * (o.spread || 0.3), y: y + Math.random() * (o.spreadY || 0.2), z: z + (Math.random() - 0.5) * (o.spread || 0.3),
         vx: Math.cos(a) * sp, vy: (o.up !== undefined ? o.up : 2.5) * (0.5 + Math.random() * 0.8), vz: Math.sin(a) * sp,
         life: (o.life || 0.8) * (0.7 + Math.random() * 0.6), size: (o.size || 0.25) * (0.7 + Math.random() * 0.6), size2: o.size2,
-        color: Array.isArray(o.color) ? o.color[(Math.random() * o.color.length) | 0] : o.color, floor: o.floor, grav: o.grav, spin: o.spin,
+        color: Array.isArray(o.color) ? o.color[(Math.random() * o.color.length) | 0] : o.color, floor: o.floor, grav: o.grav, spin: o.spin, delay: o.delay,
       });
     }
   }
@@ -239,6 +239,7 @@ class Particles {
         const p = L[i];
         p.t += dt;
         if (p.t >= p.life) continue;
+        if (p.t < 0) { _m.makeScale(0, 0, 0).toArray(T.mesh.instanceMatrix.array, n * 16); L[n++] = p; continue; }
         const g = p.g !== undefined ? p.g : def.grav;
         p.vy += g * dt;
         if (def.flutter) { p.vx += Math.sin(p.t * 6 + p.rx) * dt * 2; p.vz += Math.cos(p.t * 5 + p.rz) * dt * 2; p.vy = Math.max(p.vy, -1.6); }
